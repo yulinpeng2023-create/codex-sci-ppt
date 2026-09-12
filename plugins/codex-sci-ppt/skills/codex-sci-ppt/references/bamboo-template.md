@@ -1,4 +1,22 @@
-# Bamboo cross-section template
+# Bamboo presets
+
+Use the user's specified dimensions, reference morphology and viewpoint first. The supplied presets are starting points for unspecified properties, not mandatory anatomy or specimen sizes.
+
+## Perspective board
+
+```bash
+python scripts/render_bamboo_board.py --config templates/bamboo_board_5x2x05.json --output bamboo-board.pptx
+```
+
+Copy the configuration to the figure's project before editing. `physical_cm` contains `length`, `width` and `thickness`, defaulting to 5, 2 and 0.5 cm. These values drive the three projected axes. `scale` changes the drawing size together with vascular-bundle size, spacing and grain. `x` and `y` place the front end's top-left corner in inches.
+
+The default oblique projection shows the transverse end face-on and the longitudinal direction receding. The end's width-to-thickness ratio therefore equals the specified physical ratio. For a different viewpoint, follow the supplied reference and use scene geometry instead of forcing this preset.
+
+`vascular_bundle_count` is an integer including zero. `group_bundles: true` creates a separate native group for each bundle; default false keeps all motif parts independent. Faces and bundles have meaningful Selection Pane names. If a requested count cannot be placed without overlap, the renderer reports the problem instead of silently reducing it.
+
+Keep the visible faces connected, put vascular bundles on transverse surfaces and orient longitudinal grain along the board. Bundle spacing is schematic and nonuniform. Do not infer quantitative density or size from the preset. Confirm the output's dimensions and layout with a rendered slide preview.
+
+## Transverse-section field
 
 This reusable template is derived from a user-supplied PowerPoint bamboo transverse-section schematic. It preserves the visual idea of a warm golden parenchyma matrix populated with repeated stylized vascular bundles, while making the bundle symbols native editable PowerPoint shapes.
 

@@ -8,12 +8,12 @@ import tempfile
 from pathlib import Path
 
 from pptx import Presentation
+from install_skill import examples_directory
 
 
 def main() -> int:
     scripts = Path(__file__).resolve().parent
-    repo_root = Path(__file__).resolve().parents[5]
-    scene = repo_root / 'examples' / 'uva_chamber_scene.json'
+    scene = examples_directory(scripts.parent) / 'uva_chamber_scene.json'
     with tempfile.TemporaryDirectory(prefix='codex-sci-ppt-reference-scene-') as td:
         out = Path(td) / 'reference-scene.pptx'
         subprocess.run([sys.executable, str(scripts / 'render_reference_scene.py'),

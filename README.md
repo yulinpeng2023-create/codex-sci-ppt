@@ -10,6 +10,15 @@ The reconstruction pipeline runs locally:
 
 No Xiaomiao API key, upload, credit, or quota is required.
 
+## Version 0.2.0
+
+- Mix all general and reference primitives in either scene renderer, including culture dishes, particles, coatings and droplets.
+- Name objects, preserve stable scene IDs, apply opacity and create native editable groups.
+- Change bamboo `physical_cm` dimensions and resize the board together with its bundle motifs.
+- Validate scene fields before replacing an output file, with actionable errors for unsupported parameters.
+- Export the saved PPTX to PDF/PNG for visual review and inspect a bounds report.
+- Install a standalone skill copy with Windows/macOS/Linux setup scripts; CI covers all three platforms.
+
 ## Three workflows
 
 1. **Reconstruction mode** — for uploaded raster scientific diagrams. A local vectorizer converts suitable artwork into editable PowerPoint geometry through the SVG/cache/OOXML pipeline.
@@ -82,6 +91,19 @@ macOS/Linux:
 bash setup.sh
 ```
 
+Setup installs dependencies, checks the environment and copies the skill into `~/.agents/skills/codex-sci-ppt`, a local Codex discovery location. Run it from any working directory. To update an existing copy, use `bash setup.sh --update` or append `--update` to the Windows setup command. Updating replaces the installed skill copy; keep personal edits in the source repository first. No other skills or Codex configuration are modified.
+
+To install manually or check the resulting files:
+
+```bash
+python plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts/install_skill.py
+python plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts/install_skill.py --check
+```
+
+`--target <directory>` selects a different location. It must be a skill discovery directory or loaded explicitly by path to be available in Codex. The check verifies installed files, not the state of an already-open UI. Reopen the skill selector/session if its list is stale. Alternatively, use `$skill-installer` with this repository and the path `plugins/codex-sci-ppt/skills/codex-sci-ppt`, or install the included plugin through a supported plugin workflow; avoid installing duplicate copies.
+
+Local discovery and plugin distribution are described in the [OpenAI skills documentation](https://learn.chatgpt.com/docs/build-skills).
+
 ## Codex usage
 
 ```text
@@ -151,15 +173,26 @@ If a text manifest includes optional `bbox` fields, the corresponding raster tex
 
 ## Diagnostics and self-test
 
+Preview the actual saved slide before delivery:
+
+```bash
+python plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts/render_reference_scene.py --scene examples/editable_material_scene.json --output output.pptx
+python plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts/preview_pptx.py --pptx output.pptx --output-dir output-preview
+```
+
+Previewing requires LibreOffice Impress and Poppler (`pdftoppm`), in addition to Python dependencies. On Ubuntu these can be installed with `sudo apt-get install libreoffice-impress poppler-utils`. On macOS/Windows, install those tools and put them on PATH or pass `--soffice` / `--pdftoppm` executable paths. Previewing produces a PDF, PNGs and `review.json`; inspect the images for text fit, font substitution, occlusion, reference similarity and transparency. The report's bounds check does not automatically judge visual quality. Use `--fail-on-bounds` for fixtures that must fit the slide.
+
 ```bash
 python plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts/doctor.py
 python plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts/selftest.py
 python plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts/reference_scene_selftest.py
 python plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts/test_reference_analyzer.py
 python plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts/bamboo_template_selftest.py
+python plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts/bamboo_board_selftest.py
+python -m unittest discover -s plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts -p "test_*.py"
 ```
 
-CI runs the core pipeline, reference-scene renderer, reference analyzer, and bamboo-template regressions on Python 3.11 and 3.12.
+CI runs the core pipeline, reference-scene renderer, reference analyzer, bamboo presets, scene editing and standalone installation checks on Ubuntu (Python 3.11/3.12), Windows and macOS (Python 3.12). An Ubuntu job also renders the mixed material example and uploads PNG/PDF/report artifacts for visual inspection.
 
 ## Limitations
 

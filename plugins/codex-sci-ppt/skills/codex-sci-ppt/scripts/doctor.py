@@ -2,8 +2,9 @@
 import importlib
 import platform
 import sys
+import shutil
 
-MODULES = ['pptx', 'cv2', 'numpy', 'PIL']
+MODULES = ['pptx', 'cv2', 'numpy', 'PIL', 'fontTools']
 
 print('Codex Sci-PPT doctor')
 print('OS:', platform.platform())
@@ -22,3 +23,5 @@ if failed:
     print('Missing/broken dependencies:', ', '.join(failed))
     raise SystemExit(1)
 print('Codex Sci-PPT environment looks ready.')
+for executable in ('soffice', 'pdftoppm'):
+    print(f'[PREVIEW] {executable}: {shutil.which(executable) or "not on PATH; install or pass its path to preview_pptx.py"}')

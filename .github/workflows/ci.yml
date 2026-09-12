@@ -7,11 +7,19 @@ on:
 
 jobs:
   selftest:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        include:
+          - os: ubuntu-latest
+            python-version: "3.11"
+          - os: ubuntu-latest
+            python-version: "3.12"
+          - os: windows-latest
+            python-version: "3.12"
+          - os: macos-latest
+            python-version: "3.12"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,6 +30,16 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Environment doctor
         run: python plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts/doctor.py
+      - name: Install from another working directory (macOS/Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: bash "$GITHUB_WORKSPACE/setup.sh" --target "$RUNNER_TEMP/installed-sci-ppt"
+      - name: Install from another working directory (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: '& "$env:GITHUB_WORKSPACE/setup.ps1" --target "$env:RUNNER_TEMP/installed-sci-ppt"'
       - name: End-to-end self-test
         run: python plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts/selftest.py
       - name: Reference scene regression
@@ -32,3 +50,22 @@ jobs:
         run: python plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts/bamboo_template_selftest.py
       - name: Bamboo board regression
         run: python plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts/bamboo_board_selftest.py
+      - name: Scene edits, parameter handling and standalone installation
+        run: python -m unittest discover -s plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts -p "test_*.py" -v
+      - name: Install slide preview tools
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libreoffice-impress poppler-utils fonts-liberation
+      - name: Render final slide previews
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: |
+          python plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts/render_reference_scene.py --scene examples/editable_material_scene.json --output output/visual/figure.pptx
+          python plugins/codex-sci-ppt/skills/codex-sci-ppt/scripts/preview_pptx.py --pptx output/visual/figure.pptx --output-dir output/visual/preview --fail-on-bounds
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        with:
+          name: rendered-slide-review
+          path: output/visual/
+          if-no-files-found: ignore
+          retention-days: 7

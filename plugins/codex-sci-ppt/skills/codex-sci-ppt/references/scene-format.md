@@ -26,7 +26,22 @@ A scene is a JSON object describing one editable PowerPoint slide. Coordinates a
 
 Most shape objects use `x`, `y`, `w`, `h`. Lines and arrows use `x1`, `y1`, `x2`, `y2`.
 
-Common style fields are `fill`, `line`, `line_width`, and `rotation`. Colors use `#RRGGBB`; `null` means no fill/line.
+Common style fields are `fill`, `line`, `line_width`, and `rotation` where relevant to the primitive. Colors use `#RRGGBB`; `null` means no fill/line. Both scene renderers accept the general and reference-scene primitives listed here.
+
+Every object supports `id` (unique throughout the scene), `name` (PowerPoint Selection Pane name), `opacity` (0 transparent to 1 opaque) and `group` (optional boolean for a compound primitive). Compound rotation rotates the whole component as a native group. Opacity applies to the component's fill, strokes and text; put labels outside a transparent group when their opacity should stay unchanged.
+
+Use an explicit group to move multiple objects together:
+
+```json
+{"type":"group","id":"sample","name":"Coated sample","objects":[
+  {"type":"rect","id":"substrate","x":1,"y":1,"w":3,"h":1,"fill":"#D9B45C"},
+  {"type":"rect","id":"coating","x":1,"y":1,"w":3,"h":0.2,"fill":"#66AAFF","opacity":0.35}
+]}
+```
+
+Group children use the same absolute slide coordinates in inches. Groups can be moved, resized and ungrouped in PowerPoint. Nested opacity multiplies: a 0.5-opacity parent with a 0.3-opacity child yields 0.15. Preserve IDs and object order for local scene edits.
+
+Unsupported types/fields, duplicate IDs, invalid colors, nonfinite numbers, negative dimensions and invalid opacity fail before replacing a PPTX. Fields beginning with `_` are reserved for non-rendering analyzer metadata. Geometry dimensions must be positive, counts nonnegative integers and layer `ratio` values positive. See `scripts/scene_support.py` for per-primitive accepted fields.
 
 Text supports `text`, `font_size`, `font`, `bold`, `italic`, `align`, `valign`, `color`, `rotation`, and `word_wrap`.
 
@@ -40,6 +55,7 @@ For substrates, films, multilayer coatings, reservoirs, and cross-sections.
 
 ### `cell`
 Creates an editable cell body and nucleus with optional internal particles.
+This is a generic nucleated cell motif; use appropriate shapes for bacteria rather than adding a nucleus to a bacterial diagram.
 
 ### `membrane`
 Creates a stylized editable bilayer.
@@ -49,7 +65,7 @@ Creates a simplified vessel, liquid region, and optional editable label.
 
 ## High-fidelity reference-scene primitives
 
-Use these with `scripts/render_reference_scene.py` when semantically redrawing a clean flat reference diagram.
+These can be mixed with general primitives in either renderer. Use `scripts/render_reference_scene.py` to retain the reference workflow's default styling.
 
 ### `uv_lamp`
 Rounded editable lamp body plus a separate highlight strip. Fields: `x`, `y`, `w`, `h`, `fill`, `line`, `highlight`, `line_width`.

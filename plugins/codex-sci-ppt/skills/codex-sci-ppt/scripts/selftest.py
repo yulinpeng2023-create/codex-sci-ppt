@@ -12,6 +12,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from pptx import Presentation
+from install_skill import examples_directory
 
 
 def run(*args: object) -> str:
@@ -49,7 +50,7 @@ def assert_pptx(path: Path, min_shapes: int = 1, expected_text: str | None = Non
 
 def main() -> int:
     scripts = Path(__file__).resolve().parent
-    repo_root = Path(__file__).resolve().parents[5]
+    examples = examples_directory(scripts.parent)
     summary: dict[str, object] = {"ok": False}
 
     with tempfile.TemporaryDirectory(prefix="codex-sci-ppt-selftest-") as td:
@@ -95,7 +96,7 @@ def main() -> int:
         scene_pptx = work / "scene.pptx"
         run(
             scripts / "render_scene.py",
-            "--scene", repo_root / "examples" / "simple_scene.json",
+            "--scene", examples / "simple_scene.json",
             "--output", scene_pptx,
         )
         scene_shapes = assert_pptx(scene_pptx, min_shapes=3)

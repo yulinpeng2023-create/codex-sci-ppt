@@ -18,6 +18,8 @@ from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.oxml.ns import qn
 from pptx.oxml.xmlchemy import OxmlElement
 from pptx.util import Inches, Pt
+from render_scene import render_object as render_shared_object
+from scene_support import validate_scene
 
 
 def rgb(value: str) -> RGBColor:
@@ -143,10 +145,10 @@ def fan(slide, o):
         add_shape(slide, {'x': px, 'y': py, 'w': bw, 'h': bh, 'fill': o.get('blade_fill', '#78B9C8'),
                           'line': None, 'rotation': angle+90}, MSO_SHAPE.TEAR)
     add_shape(slide, {'x': cx-w*0.075, 'y': cy-h*0.075, 'w': w*0.15, 'h': h*0.15,
-                      'fill': '#FFFFFF', 'line': o.get('line', '#2D93A6'), 'line_width': 0.4}, MSO_SHAPE.OVAL)
+                      'fill': o.get('hub_fill', '#FFFFFF'), 'line': o.get('line', '#2D93A6'), 'line_width': 0.4}, MSO_SHAPE.OVAL)
     if o.get('label'):
         label(slide, o['label'], x-w*0.35, y+h+0.03, w*1.7, 0.28,
-              font_size=o.get('font_size', 8), color=o.get('text_color', '#666666'))
+              font_size=o.get('font_size', 8), color=o.get('text_color', '#666666'), font=o.get('font', 'Times New Roman'))
 
 
 def petri_dish(slide, o):
@@ -164,7 +166,7 @@ def petri_dish(slide, o):
                           'fill': o['inner_fill'], 'line': None}, MSO_SHAPE.OVAL)
     if o.get('label'):
         label(slide, o['label'], x-w*0.18, y+h*0.80, w*1.36, 0.28,
-              font_size=o.get('font_size', 8.6), bold=o.get('bold', True))
+              font_size=o.get('font_size', 8.6), bold=o.get('bold', True), font=o.get('font', 'Times New Roman'))
 
 
 def material_block(slide, o):
@@ -184,7 +186,7 @@ def material_block(slide, o):
                               'line': o.get('grain_line', '#A48B3C'), 'line_width': 0.28})
     if o.get('label'):
         label(slide, o['label'], x-0.15, y+h+0.07, w+0.30, 0.30,
-              font_size=o.get('font_size', 8.3), bold=o.get('bold', True))
+              font_size=o.get('font_size', 8.3), bold=o.get('bold', True), font=o.get('font', 'Times New Roman'))
 
 
 def dimension_arrow(slide, o):
@@ -192,7 +194,7 @@ def dimension_arrow(slide, o):
                           'line': o.get('line', '#888888'), 'line_width': o.get('line_width', 0.55),
                           'start_arrowhead': o.get('start_arrowhead', 'triangle'),
                           'end_arrowhead': o.get('end_arrowhead', 'triangle'),
-                          'arrow_width': 'sm', 'arrow_length': 'sm'}, arrow=True)
+                          'arrow_width': o.get('arrow_width', 'sm'), 'arrow_length': o.get('arrow_length', 'sm')}, arrow=True)
     if o.get('label'):
         mx, my = (o['x1']+o['x2'])/2, (o['y1']+o['y2'])/2
         label(slide, o['label'], mx-0.18, my-0.55, 0.36, 1.10,
@@ -223,24 +225,26 @@ def control_panel(slide, o):
     add_connector(slide, {'x1': ccx, 'y1': ccy, 'x2': ccx, 'y2': ccy-cd*0.23, 'line': '#4E5C63', 'line_width': 0.5})
 
 
+REFERENCE_RENDERERS = {
+    'uv_lamp': uv_lamp, 'fan': fan, 'petri_dish': petri_dish,
+    'material_block': material_block, 'dimension_arrow': dimension_arrow,
+    'control_panel': control_panel,
+}
+
+
 def render_object(slide, o):
-    t = o['type']
-    if t == 'text': return add_text(slide, o)
-    if t == 'rect': return add_shape(slide, o, MSO_SHAPE.RECTANGLE)
-    if t == 'round_rect': return add_shape(slide, o, MSO_SHAPE.ROUNDED_RECTANGLE)
-    if t == 'ellipse': return add_shape(slide, o, MSO_SHAPE.OVAL)
-    if t == 'line': return add_connector(slide, o)
-    if t == 'arrow': return add_connector(slide, o, arrow=True)
-    if t == 'uv_lamp': return uv_lamp(slide, o)
-    if t == 'fan': return fan(slide, o)
-    if t == 'petri_dish': return petri_dish(slide, o)
-    if t == 'material_block': return material_block(slide, o)
-    if t == 'dimension_arrow': return dimension_arrow(slide, o)
-    if t == 'control_panel': return control_panel(slide, o)
-    raise ValueError(f'Unsupported reference-scene object type: {t}')
+    # Preserve reference-mode defaults while sharing all supported primitives.
+    o = dict(o)
+    if o['type'] == 'text':
+        o.setdefault('font_size', 10)
+        o.setdefault('margin', 0)
+    if o['type'] in {'rect', 'round_rect', 'ellipse', 'line', 'arrow'}:
+        o.setdefault('line_width', 1.0)
+    return render_shared_object(slide, o)
 
 
 def render(scene: dict, output: Path) -> Path:
+    validate_scene(scene)
     prs = Presentation()
     cfg = scene.get('slide', {})
     prs.slide_width = Inches(float(cfg.get('width', 10)))

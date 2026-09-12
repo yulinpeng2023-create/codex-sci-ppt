@@ -15,6 +15,7 @@ from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
+from scene_support import finish_object, validate_scene
 
 A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
 
@@ -106,15 +107,21 @@ def add_connector(slide, obj, arrow=False):
         Inches(float(obj["x1"])), Inches(float(obj["y1"])),
         Inches(float(obj["x2"])), Inches(float(obj["y2"]))
     )
-    shape.line.color.rgb = rgb(obj.get("line", "#333333"))
+    if obj.get("line", "#333333") is None:
+        shape.line.fill.background()
+    else:
+        shape.line.color.rgb = rgb(obj.get("line", "#333333"))
     shape.line.width = Pt(float(obj.get("line_width", 1.5)))
     if arrow:
         ln = shape.line._get_or_add_ln()
-        tail = ln.makeelement(f"{{{A_NS}}}tailEnd")
-        tail.set("type", obj.get("arrowhead", "triangle"))
-        tail.set("w", obj.get("arrow_width", "med"))
-        tail.set("len", obj.get("arrow_length", "med"))
-        ln.append(tail)
+        for tag, kind in (("headEnd", obj.get("start_arrowhead", "none")),
+                          ("tailEnd", obj.get("end_arrowhead", obj.get("arrowhead", "triangle")))):
+            end = ln.makeelement(f"{{{A_NS}}}{tag}")
+            end.set("type", kind)
+            end.set("w", obj.get("arrow_width", "med"))
+            end.set("len", obj.get("arrow_length", "med"))
+            ln.append(end)
+    shape.rotation = float(obj.get("rotation", 0))
     return shape
 
 
@@ -270,7 +277,7 @@ def add_droplet(slide, obj):
     add_basic_shape(slide, obj, MSO_SHAPE.TEAR)
 
 
-def render_object(slide, obj):
+def _render_object(slide, obj):
     kind = obj["type"]
     if kind == "text":
         return add_text(slide, obj)
@@ -306,18 +313,24 @@ def render_object(slide, obj):
         "star": MSO_SHAPE.STAR_5_POINT,
     }.get(kind)
     if shape_type is None:
+        from render_reference_scene import REFERENCE_RENDERERS
+        if kind in REFERENCE_RENDERERS:
+            return REFERENCE_RENDERERS[kind](slide, obj)
         raise ValueError(f"Unsupported object type: {kind}")
     return add_basic_shape(slide, obj, shape_type)
 
 
-def validate_scene(scene):
-    if not isinstance(scene, dict):
-        raise ValueError("Scene must be a JSON object")
-    if "objects" not in scene or not isinstance(scene["objects"], list):
-        raise ValueError("Scene requires an objects array")
-    for i, obj in enumerate(scene["objects"]):
-        if not isinstance(obj, dict) or "type" not in obj:
-            raise ValueError(f"Object {i} must be an object with a type")
+def render_object(slide, obj):
+    before = len(slide.shapes)
+    if obj['type'] == 'group':
+        group = slide.shapes.add_group_shape()
+        for child in obj['objects']:
+            render_object(group, child)
+        group.rotation = float(obj.get('rotation', 0))
+    else:
+        _render_object(slide, obj)
+    created = list(slide.shapes)[before:]
+    return finish_object(slide, obj, created)
 
 
 def render(scene, output):
